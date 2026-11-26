@@ -1,6 +1,12 @@
 # Length-prefixed TCP framing
-- First two byte will tell the length of the payload -> 2 Bytes = 16 Bits -> Payload of 2^17-1 length possible
+- First two byte will tell the length of the payload -> 2 Bytes = 16 Bits -> Payload of 2^16-1 length possible
+- Using io.Readfull to fetch the exact number of bytes to account for delay in delivery of client's packets
+- If client sends payload length in bytes less then expected server closes the connection with client
+- If client sends payload length in bytes more then expected it will be treated as part of payload
+- If payload is more then the payload length sent by client it will be ignored
 - Using TCP based communication instead of HTTP or GRPC to avoid the overhead or headers that are not usefull for our application
 - Using big endian notation which is preffered for Network communications
     -  Placing the most significant byte first allows network switches and routers to make forwarding decisions before the entire packet is received, reducing latency.
     - Network protocols rely heavily on inequality checks (e.g., determining if an address is within a specific range). Big-endian allows these comparisons to begin with the most significant byte immediately.
+- No gracefull Shutdown present in this. If server crashes any ongoing request will be dropped immediately
+- Handles multiple clients concurrently independently, Implemented not tested yet
