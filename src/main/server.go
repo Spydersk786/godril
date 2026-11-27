@@ -28,27 +28,41 @@ func main(){
 
 func handleConnection(conn net.Conn){
 	defer conn.Close()
+	defer log.Print("Connection closed with client")
 
 	payloadLengthBuffer := make([]byte, 2) // To store the length of payload
 	
 	// conn.Read() implement the Reader interface as its have a 
 	// Read(p []byte) (n int,err error)
 	// hence it can be passed as a reader to ReadFull
-	_, err := io.ReadFull(conn, payloadLengthBuffer);  if err != nil {
-		log.Printf("Error reading payload length from client %s: %v \n", conn.RemoteAddr() , err)
-		return
+	for{
+		_, err := io.ReadFull(conn, payloadLengthBuffer);  if err != nil {
+			if err == io.EOF {
+				log.Print("No more bytes to be recieved from client")
+				return
+			}
+			log.Printf("Error reading payload length from client %s: %v \n", conn.RemoteAddr() , err)
+			return
+		}
+	
+		payloadLength := binary.BigEndian.Uint16(payloadLengthBuffer)
+	
+		log.Printf("Payload length: %d", payloadLength)
+	
+		payloadBuff := make([]byte, payloadLength)
+	
+		_, err = io.ReadFull(conn, payloadBuff); if err != nil {
+			log.Printf("Error reading payload from client: %v \n", err)
+			return
+		}
+	
+		log.Printf("Payload is: %s \n", string(payloadBuff))
+
+		log.Printf("Echoing the payload back to client \n")
+
+		_, err = conn.Write(payloadBuff); if err != nil {
+			log.Printf("Error echoing back payload to client")
+			return
+		}
 	}
-
-	payloadLength := binary.BigEndian.Uint16(payloadLengthBuffer)
-
-	log.Printf("Payload length: %d", payloadLength)
-
-	payloadBuff := make([]byte, payloadLength)
-
-	_, err = io.ReadFull(conn, payloadBuff); if err != nil {
-		log.Printf("Error reading payload from client: %v \n", err)
-		return
-	}
-
-	log.Printf("Payload is: %s \n", string(payloadBuff))
 }
