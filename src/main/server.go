@@ -44,6 +44,9 @@ func handleConnection(conn net.Conn){
 			log.Printf("Error reading payload length from client %s: %v \n", conn.RemoteAddr() , err)
 			return
 		}
+
+		log.Printf("Payload length buffer: %x", payloadLengthBuffer)
+
 	
 		payloadLength := binary.BigEndian.Uint16(payloadLengthBuffer)
 	
@@ -57,6 +60,8 @@ func handleConnection(conn net.Conn){
 		}
 	
 		log.Printf("Payload is: %s \n", string(payloadBuff))
+
+		log.Printf("Payload buffer: %x", payloadBuff)
 
 		log.Printf("Echoing the payload back to client \n")
 
