@@ -25,7 +25,7 @@ var rightEchoCount int = 0
 func main(){
 	// createConnectionAndSendPayloadinParallel(1, 1)
 	// createConnectionAndSendPayloadinParallel(1, 3)
-	testLocalEncodeDecode()
+	// testLocalEncodeDecode()
 }
 
 func createConnectionAndSendPayloadinParallel(noOfConnections int, messagePerConnection int){

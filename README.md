@@ -8,3 +8,6 @@
 
 ## Day 3
 - Binary header parsing by hand: byte order, varints implementation, reading fields from a byte slice.
+
+## Day 4
+- Ring buffer using channels, then the same with mutex + slice
