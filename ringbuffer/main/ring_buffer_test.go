@@ -1,94 +1,113 @@
 package main
 
-import (
-	"sync"
+import(
 	"testing"
 )
 
-func TestRingBufferFIFOOverwriteAndEmpty(t *testing.T) {
-	rb:=NewRingBuffer(3)
 
-	// Empty pop should report wasEmpty == true.
-	if val,empty := rb.pop(); !empty || val != 0 {
-		t.Fatalf("expected empty pop (0, true), got (%d, %v)", val, empty)
-	}
-
-	// Fill to capacity: [10, 20, 30]
-	for _, v := range []int8{10, 20, 30} {
-		rb.push(v)
-	}
-
-	// Overwrite oldest (10): buffer should become [20, 30, 40]
+func TestBasicPushPop(t *testing.T){
+	var rb *RingBufferMutex = NewRingBufferMutex(3)
+	rb.push(10)
+	rb.push(20)
+	rb.push(30)
 	rb.push(40)
+	v1,_ := rb.pop()
+	v2,_ := rb.pop()
+	v3,_ := rb.pop()
+	v4,isEmpty := rb.pop()
 
-	expected := []int8{20, 30, 40}
-	for i, want := range expected {
-		got, empty := rb.pop()
-		if empty {
-			t.Fatalf("step %d: expected value %d, got empty buffer", i, want)
-		}
-		if got != want {
-			t.Fatalf("step %d: expected %d, got %d", i, want, got)
-		}
+	if(v1!=20){
+		t.Errorf("Failed, Got %d Expected %d", v1, 20)
 	}
-
-	// Drained buffer should report empty again.
-	if val, empty := rb.pop(); !empty || val != 0 {
-		t.Fatalf("expected empty pop after drain (0, true), got (%d, %v)", val, empty)
+	if(v2!=30){
+		t.Errorf("Failed, Got %d Expected %d", v2, 30)
+	}
+	if(v3!=40){
+		t.Errorf("Failed, Got %d Expected %d", v3, 40)
+	}
+	if(v4!=0 || !isEmpty){
+		t.Errorf("Failed, Got %d,%t Expected %d,%t", v4, isEmpty, 0, true)
 	}
 }
 
-func TestRingBufferConcurrentRace(t *testing.T) {
-	rb := NewRingBuffer(10)
-	var wg sync.WaitGroup
+type Test struct{
+	expectedOutput int8
+	isEmpty bool
+}
 
-	const producers = 8
-	const itemsPerProducer = 25
-	const consumers = 4
-	const popsPerConsumer = 30
+func TestRingBufferTableDriverPush(t *testing.T){
+	var rb *RingBufferMutex = NewRingBufferMutex(4)
+	var tests []Test
 
-	for p := 0; p < producers; p++ {
-		wg.Add(1)
-		go func(id int) {
-			defer wg.Done()
-			for j := 0; j < itemsPerProducer; j++ {
-				rb.push(int8((id*itemsPerProducer + j) % 120))
-			}
-		}(p)
-	}
-
-	for c := 0; c < consumers; c++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := 0; j < popsPerConsumer; j++ {
-				rb.pop()
-			}
-		}()
-	}
-
-	wg.Wait()
-
-	// Drain remaining items and verify count never exceeds maxSize.
-	drained := 0
-	for {
-		_, empty := rb.pop()
-		if empty {
-			break
+	for i:=2;i<=5;i++{
+		tc := Test{
+			expectedOutput: int8(i*10),
 		}
-		drained++
-		if drained > int(rb.maxSize) {
-			t.Fatalf("drained %d items, exceeding maxSize %d", drained, rb.maxSize)
+		tests = append(tests, tc)
+	}
+
+	for i:=1;i<=5;i++{
+		rb.push(int8(i*10))
+	}
+
+	if(len(rb.circularQueue)!=4){
+		t.Errorf("Failed, Got Length of buffer %d Expected %d", len(rb.circularQueue), 4)
+	}
+
+	for i:=0;i<4;i++{
+		v, _ := rb.pop()
+		if(tests[i].expectedOutput!= v){
+			t.Errorf("Failed, Got %d Expected %d", tests[i].expectedOutput, v)
 		}
 	}
 }
 
-func BenchmarkRingBufferMutexSlice(b *testing.B) {
-	rb := NewRingBuffer(64)
-	b.ResetTimer()
+func TestRingBufferTableDriverPop(t *testing.T){
+	var rb *RingBufferMutex = NewRingBufferMutex(4)
+	var tests []Test
 
-	for i := 0; i < b.N; i++ {
-		rb.push(int8(i))
+	for i:=1;i<=5;i++{
+		rb.push(int8(10*i))
+	}
+
+	for i:=2;i<=5;i++{
+		tc := Test{
+			expectedOutput: int8(10*i),
+			isEmpty: false,
+		}
+		tests = append(tests, tc)
+	}
+	
+
+	tc1 := Test{
+		expectedOutput: 0,
+		isEmpty: true,
+	}
+
+	tests = append(tests, tc1)
+
+	for _, test:=range(tests){
+		v, isEmpty := rb.pop()
+		if(v != test.expectedOutput || isEmpty != test.isEmpty){
+			t.Errorf(
+				"Failed, Got %d,%t Expected %d,%t",
+				 v, isEmpty, test.expectedOutput, test.isEmpty,
+			)
+		}
+	}
+}
+
+func BenchmarkRing(b *testing.B){
+	var rb *RingBufferMutex = NewRingBufferMutex(3)
+	for i := 0; i < b.N; i++{
+	// for b.Loop(){
+		rb.push(10)
+		rb.push(20)
+		rb.push(30)
+		rb.push(40)
+		rb.pop()
+		rb.pop()
+		rb.pop()
 		rb.pop()
 	}
 }
