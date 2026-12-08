@@ -11,3 +11,9 @@
 
 ## Day 4
 - Ring buffer using channels, then the same with mutex + slice
+
+## Day 5
+- Table-driven tests + benchmark for the ring
+
+## Day 6
+- Rebuild the broker's offset index
