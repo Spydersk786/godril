@@ -17,3 +17,6 @@
 
 ## Day 6
 - Rebuild the broker's offset index
+
+## Day 7
+- Rebuild the proxy server and backend of API gateway
