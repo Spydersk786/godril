@@ -20,3 +20,6 @@
 
 ## Day 7
 - Rebuild the proxy server and backend of API gateway
+
+## Day 8
+- Add middleware system with dynamic handler wrapping
