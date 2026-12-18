@@ -23,3 +23,6 @@
 
 ## Day 8
 - Add middleware system with dynamic handler wrapping
+
+## Day 9
+- Add request ID Middleware

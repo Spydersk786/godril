@@ -25,9 +25,5 @@ func (mr *middlewareRegistry) RegisterMiddleware(path string,mw middleware){
 	mr.MiddlewareMap[path] = append(mr.MiddlewareMap[path], mw)
 }
 
-func RequestIDMiddleware(handler http.Handler) http.Handler{
-	return handler
-}
-
 
 
