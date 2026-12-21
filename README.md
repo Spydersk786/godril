@@ -26,3 +26,6 @@
 
 ## Day 9
 - Add request ID Middleware
+
+## Day 10
+- Add round-robin balancing and backend health checks
