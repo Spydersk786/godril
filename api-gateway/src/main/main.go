@@ -1,53 +1,94 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 
-	"github.com/Spydersk786/godril/api-gateway/internal/middleware"
-	"github.com/Spydersk786/godril/api-gateway/internal/loadbalancer"
+	"gopkg.in/yaml.v3"
+
 	"github.com/Spydersk786/godril/api-gateway/internal/config"
+	"github.com/Spydersk786/godril/api-gateway/internal/loadbalancer"
+	"github.com/Spydersk786/godril/api-gateway/internal/middleware"
 )
 
+type Config struct{
+	Listen_addr string `yaml:"listen_addr"`
+	RouteMap 	map[string]Route `yaml:"routes"`
+} 
+
+type Route struct{
+	Middlewares []string `yaml:"middlewares"`
+	Backends	[]string `yaml:"backends"`
+}
+
 func main(){
-	backendList := []*config.Backend{
-		{Name: "backend1", Url: &url.URL{Scheme: "http", Host: "localhost:8081"},},
-		{Name: "backend2", Url: &url.URL{Scheme: "http", Host: "localhost:8082"},},
-		{Name: "backend3", Url: &url.URL{Scheme: "http", Host: "localhost:8083"},},
+	var yamlCfg = Config{}
+
+	file, err := os.ReadFile("./api-gateway/config.yaml"); if err != nil {
+		log.Fatalf("error reading file %v \n", err)
 	}
 
-	for _, backend := range(backendList){
-		backend.Proxy = httputil.NewSingleHostReverseProxy(
-			backend.Url,
-		)
+	err = yaml.Unmarshal(file, &yamlCfg); if err != nil {
+		log.Fatalf("Can't unmarshall the file content: %v \n", err)
 	}
 
-	pathList := []config.Path{"/user","/billing"}
+	var allBackends = make(map[string]*config.Backend)
 
-	routeMap := make(config.RouteMap)
-	routeMap[pathList[0]]=[]*config.Backend{backendList[0],backendList[1]}
-	routeMap[pathList[1]]=[]*config.Backend{backendList[1],backendList[2]}
+	for _ , route := range(yamlCfg.RouteMap){
+		for _, backend := range(route.Backends){
+			_ , exists := allBackends[backend]; if exists {
+				continue
+			}
 
-	middlewareRegistry := middleware.NewMiddlewareRegistry()
-	middlewareRegistry.RegisterMiddleware(pathList[0],middleware.RequestIDMiddleware)
-	middlewareRegistry.RegisterMiddleware(pathList[1],middleware.RequestIDMiddleware)
+			targetUrl, err := url.Parse(backend); if err != nil {
+				log.Printf("Can't parse the url %s \n", targetUrl)
+				continue
+			}
 
-	lb := loadbalancer.NewRoundRobinLB(backendList,routeMap)
+			allBackends[backend] = &config.Backend{
+				Url: targetUrl,
+				Proxy: httputil.NewSingleHostReverseProxy(targetUrl),
+			}
+		}
+	}
+
+	var middlewareRegistry = map[string]middleware.Middleware{
+		"Request_ID" : middleware.RequestIDMiddleware,
+	}
+
+	var allRoutes = make(config.RouteMap)
+
+	for path, route := range(yamlCfg.RouteMap){
+		route_backends := make([]*config.Backend, 0) 
+		
+		for _, backend := range(route.Backends){
+			route_backends = append(route_backends, allBackends[backend])
+		}
+
+		allRoutes[config.Path(path)] = config.Route{
+			Middlewares : route.Middlewares,
+			Backends: route_backends,
+		}
+	}
 
 	mux := http.NewServeMux()
 
-	for _, path := range(pathList){
-		// skip if proxy len is 0
+	for path, route := range(allRoutes){
+		lb := loadbalancer.NewRoundRobinLB(route.Backends)
 		handler := http.Handler(lb)
-		for _ , middleware := range(middlewareRegistry.MiddlewareMap[path]){
-			handler = middleware(handler)
+
+		for _, middleware := range(route.Middlewares){
+			handler = middlewareRegistry[middleware](handler)
 		}
+
 		mux.Handle(string(path), handler)
 	}
 
 	srv := &http.Server{
-		Addr: ":8080",
+		Addr: yamlCfg.Listen_addr,
 		Handler: mux,
 	}
 

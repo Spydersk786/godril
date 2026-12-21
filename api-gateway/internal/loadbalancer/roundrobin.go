@@ -2,40 +2,30 @@ package loadbalancer
 
 import (
 	"net/http"
-	"sync"
+	"sync/atomic"
 
 	"github.com/Spydersk786/godril/api-gateway/internal/config"
 )
 
 type RoundRobinLB struct{
 	backends []*config.Backend
-	routeMap config.RouteMap
-	countMap map[config.Path]int
-	lock     *sync.RWMutex
+	count 	 uint64	
 }
-
-func NewRoundRobinLB(backends []*config.Backend, routeMap config.RouteMap) (*RoundRobinLB){
-	countMap := make(map[config.Path]int)
-	for path := range routeMap{
-		countMap[path]=0
-	}
-
+	
+func NewRoundRobinLB(backends []*config.Backend) (*RoundRobinLB){
 	return &RoundRobinLB{
 		backends: backends,
-		routeMap: routeMap,
-		countMap: countMap,
-		lock: &sync.RWMutex{},
 	}
 }
 
 func (rrlb *RoundRobinLB) ServeHTTP(w http.ResponseWriter,r *http.Request){
-	path := config.Path(r.URL.Path)
-	rrlb.lock.Lock()
-	len := len(rrlb.routeMap[path])
-	cnt := rrlb.countMap[path]
-	cnt++
-	rrlb.countMap[path]=cnt
-	proxy := rrlb.routeMap[path][cnt%len].Proxy
-	rrlb.lock.Unlock()
+	count := atomic.AddUint64(&rrlb.count, 1)
+	var proxy http.Handler
+	
+	for i := range(rrlb.backends){
+		proxy = rrlb.backends[(int(count)+i)%len(rrlb.backends)].Proxy
+		break
+	}
+
 	proxy.ServeHTTP(w,r)
 }

@@ -6,11 +6,15 @@ import (
 )
 
 type Backend struct{
-	Name string
 	Url  *url.URL
 	Proxy *httputil.ReverseProxy
 }
 
 type Path string
 
-type RouteMap map[Path][]*Backend
+type RouteMap map[Path]Route
+
+type Route struct{
+	Backends []*Backend
+	Middlewares []string
+}

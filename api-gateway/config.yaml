@@ -1,0 +1,25 @@
+listen_addr: ":8080"
+routes : 
+  "/user" :
+    middlewares : 
+      # - "Recovery"
+      # - "Logging"
+      - "Request_ID"
+      # - "Rate_Limit"
+      # - "Authentication"
+      # - "Metrics"
+    backends :
+      - "http://localhost:8081"
+      - "http://localhost:8082"
+  "/billing" :
+    middlewares :   
+      # - "Recovery"
+      # - "Logging"
+      - "Request_ID"
+      # - "Rate_Limit"
+      # - "Authentication"
+      # - "Metrics"
+    backends :
+      - "http://localhost:8082"
+      - "http://localhost:8083"
+  

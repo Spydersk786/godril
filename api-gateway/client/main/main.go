@@ -7,7 +7,7 @@ import (
 func main(){
 	count := 100
 	SendParallelHttpRequest(count)
-	switch { }
+	select {}
 }
 
 func SendParallelHttpRequest(count int){
